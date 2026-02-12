@@ -5,7 +5,8 @@ import os
 from datetime import datetime
 
 app = Flask(__name__)
-CORS(app)
+# Enable CORS for all routes and origins
+CORS(app, resources={r"/*": {"origins": "*"}})
 
 # Twilio credentials (you'll need to set these as environment variables)
 TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')

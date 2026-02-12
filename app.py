@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import requests
+import resend
 import os
 from datetime import datetime
 
@@ -8,11 +8,9 @@ app = Flask(__name__)
 # Enable CORS for all routes and origins
 CORS(app, resources={r"/*": {"origins": "*"}})
 
-# Twilio credentials (you'll need to set these as environment variables)
-TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')
-TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN')
-TWILIO_WHATSAPP_NUMBER = os.getenv('TWILIO_WHATSAPP_NUMBER', 'whatsapp:+14155238886')
-ADMIN_WHATSAPP_NUMBER = 'whatsapp:+918050575248'
+# Resend API Key (from Railway environment variables)
+resend.api_key = os.getenv('RESEND_API_KEY')
+ADMIN_EMAIL = 'sachinningasani1234@gmail.com'
 
 @app.route('/api/contact', methods=['POST'])
 def contact():
@@ -28,44 +26,36 @@ def contact():
         if not all([name, email, phone, message]):
             return jsonify({'error': 'All fields are required'}), 400
         
-        # Format the WhatsApp message
-        whatsapp_message = f"""
-🏗️ *New Quote Request - Anusuya Construction*
-
-👤 *Name:* {name}
-📧 *Email:* {email}
-📱 *Phone:* {phone}
-
-💬 *Message:*
-{message}
-
-⏰ *Received:* {datetime.now().strftime('%d-%m-%Y %I:%M %p')}
-"""
+        # Format the Email message HTML
+        email_html = f"""
+        <h2>New Quote Request - Anusuya Construction</h2>
+        <p><strong>Name:</strong> {name}</p>
+        <p><strong>Email:</strong> {email}</p>
+        <p><strong>Phone:</strong> <a href="tel:{phone}">{phone}</a></p>
+        <h3>Message:</h3>
+        <p>{message}</p>
+        <br>
+        <p><em>Received at: {datetime.now().strftime('%d-%m-%Y %I:%M %p')}</em></p>
+        """
         
-        # Send WhatsApp message using Twilio
-        if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
+        # Send Email using Resend
+        if resend.api_key:
             try:
-                twilio_url = f'https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json'
-                
-                response = requests.post(
-                    twilio_url,
-                    auth=(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN),
-                    data={
-                        'From': TWILIO_WHATSAPP_NUMBER,
-                        'To': ADMIN_WHATSAPP_NUMBER,
-                        'Body': whatsapp_message
-                    }
-                )
-                
-                if response.status_code != 201:
-                    print(f'Twilio error: {response.text}')
-                    # Continue even if WhatsApp fails - we'll still log the submission
+                r = resend.Emails.send({
+                    "from": "Anusuya Construction <onboarding@resend.dev>",
+                    "to": [ADMIN_EMAIL],
+                    "subject": f"New Quote Request from {name}",
+                    "html": email_html
+                })
+                print(f"Email sent successfully: {r}")
                     
             except Exception as e:
-                print(f'Error sending WhatsApp: {str(e)}')
-                # Continue even if WhatsApp fails
+                print(f'Error sending Email: {str(e)}')
+                # Continue even if email fails, but log it
+        else:
+            print("RESEND_API_KEY not found in environment variables")
         
-        # Log the submission (you can add database storage here)
+        # Log the submission
         print(f'Contact form submission: {name} - {email} - {phone}')
         
         return jsonify({
